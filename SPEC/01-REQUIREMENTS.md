@@ -8,7 +8,7 @@
 
 ## REQ-GATEWAY-001: 模型路由配置管理
 
-**状态**: 待实现
+**状态**: ✅ 已实现 [commit: d9408a4]
 
 **关联设计**: DATA-GATEWAY-001, ARCH-GATEWAY-001
 
@@ -49,7 +49,7 @@
 
 ## REQ-GATEWAY-002: 请求接收与解析
 
-**状态**: 待实现
+**状态**: ✅ 已实现 [commit: d9408a4]
 
 **关联设计**: ARCH-GATEWAY-001
 
@@ -71,7 +71,7 @@
 
 ## REQ-GATEWAY-003: 协议自动检测
 
-**状态**: 待实现
+**状态**: ✅ 已实现 [commit: d9408a4]
 
 **关联设计**: ARCH-GATEWAY-001
 
@@ -101,7 +101,7 @@
 
 ## REQ-GATEWAY-004: 协议转换与转发
 
-**状态**: 待实现
+**状态**: ✅ 已实现 [commit: d9408a4]
 
 **关联设计**: ARCH-GATEWAY-001, API-GATEWAY-001
 
@@ -138,7 +138,7 @@ llm-converter Client 发送到目标端点
 
 ## REQ-GATEWAY-005: 响应转换与返回
 
-**状态**: 待实现
+**状态**: ✅ 已实现 [commit: d9408a4]
 
 **关联设计**: ARCH-GATEWAY-001
 
@@ -160,7 +160,7 @@ llm-converter Client 发送到目标端点
 
 ## REQ-GATEWAY-006: 流式请求支持
 
-**状态**: 待实现
+**状态**: ✅ 已实现 [commit: d9408a4]
 
 **关联设计**: ARCH-GATEWAY-001
 
@@ -182,7 +182,7 @@ llm-converter Client 发送到目标端点
 
 ## REQ-GATEWAY-007: 错误处理与日志
 
-**状态**: 待实现
+**状态**: ✅ 已实现 [commit: d9408a4]
 
 **关联设计**: ARCH-GATEWAY-001
 
@@ -214,7 +214,7 @@ llm-converter Client 发送到目标端点
 
 ## REQ-GATEWAY-008: 健康检查
 
-**状态**: 待实现
+**状态**: ✅ 已实现 [commit: d9408a4]
 
 **关联设计**: ARCH-GATEWAY-001
 
