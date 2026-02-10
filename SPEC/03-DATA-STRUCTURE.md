@@ -12,7 +12,7 @@
 
 **关联设计**: ARCH-GATEWAY-001
 
-**状态**: ✅ 已实现 [commit: 9ec8193]
+**状态**: 待实现
 
 ---
 
@@ -38,7 +38,11 @@
 | vendor | string | 是 | - | 供应商标识（用于日志） |
 | base_url | string | 是 | - | 目标 API 端点 URL |
 | protocol | string | 是 | - | 目标协议类型（llm-converter Protocol 枚举值） |
-| api_key_env | string | 是 | - | 存储 API Key 的环境变量名 |
+| api_key | string | 否* | - | API Key（直接配置，推荐） |
+| api_key_env | string | 否* | - | API Key 环境变量名（备选） |
+| model_name | string | 否 | - | 上游实际使用的模型名（映射后） |
+
+*注：`api_key` 和 `api_key_env` 至少需配置一个
 
 **pattern 匹配规则**:
 
@@ -55,7 +59,10 @@
 |------|------|------|--------|------|
 | listen_addr | string | 否 | `0.0.0.0:8080` | 网关监听地址 |
 | log_level | string | 否 | `info` | 日志级别：debug, info, warn, error |
-| log_format | string | 否 | `json` | 日志格式：json, pretty |
+| log_format | string | 否 | `pretty` | 日志格式：json, pretty |
+| upstream_timeout_secs | number | 否 | `60` | 上游请求超时时间（秒） |
+| upstream_max_retries | number | 否 | `2` | 上游请求最大重试次数 |
+| retry_backoff_ms | number | 否 | `300` | 重试退避时间（毫秒） |
 
 ### default 配置
 
@@ -64,7 +71,10 @@
 | vendor | string | 是 | - | 默认供应商标识 |
 | base_url | string | 是 | - | 默认目标 API 端点 |
 | protocol | string | 是 | - | 默认目标协议 |
-| api_key_env | string | 是 | - | 默认 API Key 环境变量名 |
+| api_key | string | 否* | - | 默认 API Key（直接配置，推荐） |
+| api_key_env | string | 否* | - | 默认 API Key 环境变量名（备选） |
+
+*注：`api_key` 和 `api_key_env` 至少需配置一个
 
 ---
 
@@ -74,52 +84,35 @@
 # ~/.g/config.yaml
 
 models:
-  # OpenAI 模型
-  - pattern: "gpt-*"
-    vendor: "openai"
-    base_url: "https://api.openai.com"
+  # 供应商 A - OpenRouter
+  - pattern: "claude-opus*"
+    vendor: "openrouter"
+    base_url: "http://192.168.1.205:4000"
     protocol: "openai_chat"
-    api_key_env: "OPENAI_API_KEY"
+    api_key: "sk-b-XWcjujP7z4Rw6coahHEg"
+    model_name: "openrouter/pony-alpha"
 
-  - pattern: "text-embedding-*"
-    vendor: "openai"
-    base_url: "https://api.openai.com"
-    protocol: "openai_embeddings"
-    api_key_env: "OPENAI_API_KEY"
-
-  # Anthropic 模型
-  - pattern: "claude-*"
-    vendor: "anthropic"
-    base_url: "https://api.anthropic.com"
+  # 供应商 B - 智谱 GLM
+  - pattern: "claude-haidu*"
+    vendor: "bigmodel"
+    base_url: "https://open.bigmodel.cn/api/anthropic"
     protocol: "anthropic_messages"
-    api_key_env: "ANTHROPIC_API_KEY"
+    api_key: "cb9f699d2e814e45be65cb8ba91b97fb.Ne1Y6nxSRdwPEyCQ"
+    model_name: "glm-4.7-flash"
 
-  # Google 模型
-  - pattern: "gemini-*"
-    vendor: "google"
-    base_url: "https://generativelanguage.googleapis.com/v1beta"
-    protocol: "gemini_chat"
-    api_key_env: "GEMINI_API_KEY"
-
-  # Ollama 本地模型
-  - pattern: "llama*"
-    vendor: "ollama"
-    base_url: "http://localhost:11434"
-    protocol: "ollama_chat"
-    api_key_env: "OLLAMA_API_KEY"
+  - pattern: "claude-sonnet*"
+    vendor: "bigmodel"
+    base_url: "https://open.bigmodel.cn/api/anthropic"
+    protocol: "anthropic_messages"
+    api_key: "cb9f699d2e814e45be65cb8ba91b97fb.Ne1Y6nxSRdwPEyCQ"
+    model_name: "glm-4.7"
 
 # 网关配置
 gateway:
-  listen_addr: "0.0.0.0:8080"
+  listen_addr: "0.0.0.0:8888"
   log_level: "info"
-  log_format: "json"
-
-# 默认端点（当模型未匹配时使用）
-default:
-  vendor: "openai"
-  base_url: "https://api.openai.com"
-  protocol: "openai_chat"
-  api_key_env: "OPENAI_API_KEY"
+  log_format: "pretty"
+  upstream_timeout_secs: 120
 ```
 
 ---
@@ -168,7 +161,7 @@ default:
 
 **关联需求**: REQ-GATEWAY-007
 
-**状态**: ✅ 已实现 [commit: 9ec8193]
+**状态**: 待实现
 
 ---
 
@@ -217,7 +210,7 @@ default:
 
 **关联需求**: REQ-GATEWAY-007
 
-**状态**: ✅ 已实现 [commit: 9ec8193]
+**状态**: 待实现
 
 ---
 

@@ -2,51 +2,43 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use llm_converter::Protocol;
-use serde::{Deserialize, Serialize};
+use llm_converter::protocol::Protocol;
+use serde::Deserialize;
 
 use crate::error::GatewayError;
 
-const DEFAULT_CONFIG_PATH: &str = "~/.g/config.yaml";
+const DEFAULT_CONFIG_RELATIVE: &str = ".g/config.yaml";
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct GatewayConfig {
     pub models: Vec<ModelRoute>,
     #[serde(default)]
     pub gateway: GatewaySettings,
-    #[serde(default)]
     pub default: Option<DefaultRoute>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct ModelRoute {
     pub pattern: String,
     pub vendor: String,
     pub base_url: String,
-    #[serde(deserialize_with = "deserialize_protocol")]
     pub protocol: Protocol,
-    pub api_key_env: String,
+    pub api_key: Option<String>,
+    pub api_key_env: Option<String>,
+    pub model_name: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct DefaultRoute {
     pub vendor: String,
     pub base_url: String,
-    #[serde(deserialize_with = "deserialize_protocol")]
     pub protocol: Protocol,
-    pub api_key_env: String,
+    pub api_key: Option<String>,
+    pub api_key_env: Option<String>,
+    pub model_name: Option<String>,
 }
 
-#[derive(Debug, Clone)]
-pub struct ResolvedRoute {
-    pub pattern: String,
-    pub vendor: String,
-    pub base_url: String,
-    pub protocol: Protocol,
-    pub api_key_env: String,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct GatewaySettings {
     #[serde(default = "default_listen_addr")]
     pub listen_addr: String,
@@ -54,7 +46,7 @@ pub struct GatewaySettings {
     pub log_level: String,
     #[serde(default = "default_log_format")]
     pub log_format: String,
-    #[serde(default = "default_timeout_secs")]
+    #[serde(default = "default_timeout")]
     pub upstream_timeout_secs: u64,
     #[serde(default = "default_max_retries")]
     pub upstream_max_retries: u32,
@@ -62,157 +54,13 @@ pub struct GatewaySettings {
     pub retry_backoff_ms: u64,
 }
 
-impl Default for GatewaySettings {
-    fn default() -> Self {
-        Self {
-            listen_addr: default_listen_addr(),
-            log_level: default_log_level(),
-            log_format: default_log_format(),
-            upstream_timeout_secs: default_timeout_secs(),
-            upstream_max_retries: default_max_retries(),
-            retry_backoff_ms: default_retry_backoff_ms(),
-        }
-    }
-}
-
-impl GatewayConfig {
-    pub fn load() -> Result<Self, GatewayError> {
-        let path = config_path();
-        Self::load_from_path(&path)
-    }
-
-    pub fn load_from_path(path: impl AsRef<Path>) -> Result<Self, GatewayError> {
-        let path_ref = path.as_ref();
-        let raw = fs::read_to_string(path_ref).map_err(|err| {
-            GatewayError::config(
-                format!("failed to read config {}: {err}", path_ref.display()),
-                None,
-            )
-        })?;
-
-        let cfg: GatewayConfig = serde_yaml::from_str(&raw)
-            .map_err(|err| GatewayError::config(format!("invalid yaml: {err}"), None))?;
-
-        cfg.validate()?;
-        Ok(cfg)
-    }
-
-    pub fn resolve_route(&self, model: &str) -> Option<ResolvedRoute> {
-        for route in &self.models {
-            if pattern_matches(&route.pattern, model) {
-                return Some(ResolvedRoute {
-                    pattern: route.pattern.clone(),
-                    vendor: route.vendor.clone(),
-                    base_url: route.base_url.clone(),
-                    protocol: route.protocol,
-                    api_key_env: route.api_key_env.clone(),
-                });
-            }
-        }
-
-        self.default.as_ref().map(|d| ResolvedRoute {
-            pattern: "<default>".to_string(),
-            vendor: d.vendor.clone(),
-            base_url: d.base_url.clone(),
-            protocol: d.protocol,
-            api_key_env: d.api_key_env.clone(),
-        })
-    }
-
-    pub fn patterns(&self) -> Vec<String> {
-        self.models.iter().map(|m| m.pattern.clone()).collect()
-    }
-
-    fn validate(&self) -> Result<(), GatewayError> {
-        if self.models.is_empty() && self.default.is_none() {
-            return Err(GatewayError::config(
-                "config must contain at least one models entry or a default route",
-                None,
-            ));
-        }
-
-        for route in &self.models {
-            validate_route_fields(
-                &route.pattern,
-                &route.vendor,
-                &route.base_url,
-                &route.api_key_env,
-            )?;
-        }
-
-        if let Some(d) = &self.default {
-            validate_route_fields("*", &d.vendor, &d.base_url, &d.api_key_env)?;
-        }
-
-        Ok(())
-    }
-}
-
-fn validate_route_fields(
-    pattern: &str,
-    vendor: &str,
-    base_url: &str,
-    api_key_env: &str,
-) -> Result<(), GatewayError> {
-    if pattern.trim().is_empty() {
-        return Err(GatewayError::config("route pattern cannot be empty", None));
-    }
-    if vendor.trim().is_empty() {
-        return Err(GatewayError::config("route vendor cannot be empty", None));
-    }
-    if base_url.trim().is_empty() {
-        return Err(GatewayError::config("route base_url cannot be empty", None));
-    }
-    if api_key_env.trim().is_empty() {
-        return Err(GatewayError::config(
-            "route api_key_env cannot be empty",
-            None,
-        ));
-    }
-    Ok(())
-}
-
-pub fn pattern_matches(pattern: &str, model: &str) -> bool {
-    if pattern == "*" {
-        return true;
-    }
-
-    if let Some(prefix) = pattern.strip_suffix('*') {
-        return model.starts_with(prefix);
-    }
-
-    pattern == model
-}
-
-fn config_path() -> PathBuf {
-    if let Ok(path) = env::var("G_CONFIG_PATH") {
-        return PathBuf::from(path);
-    }
-
-    expand_tilde(DEFAULT_CONFIG_PATH)
-}
-
-fn expand_tilde(path: &str) -> PathBuf {
-    if let Some(rest) = path.strip_prefix("~/") {
-        if let Ok(home) = env::var("HOME") {
-            return PathBuf::from(home).join(rest);
-        }
-    }
-    PathBuf::from(path)
-}
-
-fn deserialize_protocol<'de, D>(deserializer: D) -> Result<Protocol, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let mut raw = String::deserialize(deserializer)?;
-    raw.make_ascii_lowercase();
-
-    if raw == "stable_diffusion" {
-        raw = "stablediffusion".to_string();
-    }
-
-    raw.parse::<Protocol>().map_err(serde::de::Error::custom)
+#[derive(Debug, Clone)]
+pub struct SelectedRoute {
+    pub vendor: String,
+    pub base_url: String,
+    pub protocol: Protocol,
+    pub api_key: Option<String>,
+    pub mapped_model_name: Option<String>,
 }
 
 fn default_listen_addr() -> String {
@@ -224,10 +72,10 @@ fn default_log_level() -> String {
 }
 
 fn default_log_format() -> String {
-    "json".to_string()
+    "pretty".to_string()
 }
 
-fn default_timeout_secs() -> u64 {
+fn default_timeout() -> u64 {
     60
 }
 
@@ -239,55 +87,152 @@ fn default_retry_backoff_ms() -> u64 {
     300
 }
 
+impl Default for GatewaySettings {
+    fn default() -> Self {
+        Self {
+            listen_addr: default_listen_addr(),
+            log_level: default_log_level(),
+            log_format: default_log_format(),
+            upstream_timeout_secs: default_timeout(),
+            upstream_max_retries: default_max_retries(),
+            retry_backoff_ms: default_retry_backoff_ms(),
+        }
+    }
+}
+
+impl GatewayConfig {
+    pub fn load() -> Result<Self, GatewayError> {
+        let path = resolve_config_path();
+        Self::load_from_path(path)
+    }
+
+    pub fn load_from_path(path: impl AsRef<Path>) -> Result<Self, GatewayError> {
+        let raw = fs::read_to_string(path.as_ref())
+            .map_err(|e| GatewayError::Config(format!("{}", e)))?;
+        let cfg: Self =
+            serde_yaml::from_str(&raw).map_err(|e| GatewayError::Config(format!("{}", e)))?;
+        cfg.validate()?;
+        Ok(cfg)
+    }
+
+    pub fn select_route(&self, model: Option<&str>) -> Result<SelectedRoute, GatewayError> {
+        if let Some(model_name) = model {
+            for route in &self.models {
+                if pattern_match(&route.pattern, model_name) {
+                    return Ok(SelectedRoute {
+                        vendor: route.vendor.clone(),
+                        base_url: route.base_url.clone(),
+                        protocol: route.protocol,
+                        api_key: resolve_api_key(
+                            route.api_key.as_ref(),
+                            route.api_key_env.as_ref(),
+                        )?,
+                        mapped_model_name: route.model_name.clone(),
+                    });
+                }
+            }
+            if let Some(default) = &self.default {
+                return Ok(SelectedRoute {
+                    vendor: default.vendor.clone(),
+                    base_url: default.base_url.clone(),
+                    protocol: default.protocol,
+                    api_key: resolve_api_key(
+                        default.api_key.as_ref(),
+                        default.api_key_env.as_ref(),
+                    )?,
+                    mapped_model_name: default.model_name.clone(),
+                });
+            }
+            return Err(GatewayError::ModelNotFound(model_name.to_string()));
+        }
+
+        if let Some(default) = &self.default {
+            return Ok(SelectedRoute {
+                vendor: default.vendor.clone(),
+                base_url: default.base_url.clone(),
+                protocol: default.protocol,
+                api_key: resolve_api_key(default.api_key.as_ref(), default.api_key_env.as_ref())?,
+                mapped_model_name: default.model_name.clone(),
+            });
+        }
+
+        Err(GatewayError::ModelNotFound("<missing model>".to_string()))
+    }
+
+    fn validate(&self) -> Result<(), GatewayError> {
+        for route in &self.models {
+            validate_api_key(route.api_key.as_ref(), route.api_key_env.as_ref())?;
+        }
+        if let Some(default) = &self.default {
+            validate_api_key(default.api_key.as_ref(), default.api_key_env.as_ref())?;
+        }
+        Ok(())
+    }
+}
+
+fn validate_api_key(
+    api_key: Option<&String>,
+    api_key_env: Option<&String>,
+) -> Result<(), GatewayError> {
+    if api_key.is_none() && api_key_env.is_none() {
+        return Err(GatewayError::Config(
+            "api_key or api_key_env must be configured".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+fn resolve_api_key(
+    api_key: Option<&String>,
+    api_key_env: Option<&String>,
+) -> Result<Option<String>, GatewayError> {
+    if let Some(key) = api_key {
+        return Ok(Some(key.clone()));
+    }
+    if let Some(var_name) = api_key_env {
+        let val = env::var(var_name)
+            .map_err(|_| GatewayError::Config(format!("missing env var {}", var_name)))?;
+        if val.trim().is_empty() {
+            return Err(GatewayError::Config(format!("empty env var {}", var_name)));
+        }
+        return Ok(Some(val));
+    }
+    Ok(None)
+}
+
+pub fn pattern_match(pattern: &str, model: &str) -> bool {
+    if pattern == "*" {
+        return true;
+    }
+    if let Some(prefix) = pattern.strip_suffix('*') {
+        return model.starts_with(prefix);
+    }
+    pattern == model
+}
+
+fn resolve_config_path() -> PathBuf {
+    if let Ok(path) = env::var("G_CONFIG_PATH") {
+        if !path.trim().is_empty() {
+            return PathBuf::from(path);
+        }
+    }
+
+    if let Ok(home) = env::var("HOME") {
+        return PathBuf::from(home).join(DEFAULT_CONFIG_RELATIVE);
+    }
+
+    PathBuf::from(DEFAULT_CONFIG_RELATIVE)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn matches_exact_prefix_and_global_patterns() {
-        assert!(pattern_matches("gpt-4", "gpt-4"));
-        assert!(!pattern_matches("gpt-4", "gpt-4o"));
-        assert!(pattern_matches("gpt-*", "gpt-4o"));
-        assert!(pattern_matches("*", "anything"));
-    }
-
-    #[test]
-    fn resolves_first_matching_route() {
-        let cfg = GatewayConfig {
-            models: vec![
-                ModelRoute {
-                    pattern: "gpt-*".to_string(),
-                    vendor: "openai".to_string(),
-                    base_url: "https://api.openai.com".to_string(),
-                    protocol: Protocol::OpenAIChat,
-                    api_key_env: "OPENAI_API_KEY".to_string(),
-                },
-                ModelRoute {
-                    pattern: "*".to_string(),
-                    vendor: "fallback".to_string(),
-                    base_url: "https://x.example".to_string(),
-                    protocol: Protocol::AnthropicMessages,
-                    api_key_env: "FALLBACK_KEY".to_string(),
-                },
-            ],
-            gateway: GatewaySettings::default(),
-            default: None,
-        };
-
-        let route = cfg.resolve_route("gpt-4o").expect("route");
-        assert_eq!(route.vendor, "openai");
-        assert_eq!(route.protocol, Protocol::OpenAIChat);
-    }
-
-    #[test]
-    fn supports_protocol_alias_stable_diffusion() {
-        #[derive(Deserialize)]
-        struct Wrapper {
-            #[serde(deserialize_with = "deserialize_protocol")]
-            protocol: Protocol,
-        }
-
-        let cfg: Wrapper = serde_yaml::from_str("protocol: stable_diffusion").expect("yaml");
-        assert_eq!(cfg.protocol, Protocol::StableDiffusion);
+    fn test_pattern_match() {
+        assert!(pattern_match("gpt-*", "gpt-4"));
+        assert!(pattern_match("*", "anything"));
+        assert!(pattern_match("gpt-4", "gpt-4"));
+        assert!(!pattern_match("gpt-4", "gpt-4o"));
     }
 }

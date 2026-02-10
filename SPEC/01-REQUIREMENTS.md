@@ -8,11 +8,9 @@
 
 ## REQ-GATEWAY-001: 模型路由配置管理
 
-**状态**: ✅ 已实现 [commit: 9ec8193]
+**状态**: 待实现
 
 **关联设计**: DATA-GATEWAY-001, ARCH-GATEWAY-001
-
-**实现位置**: `src/config.rs`
 
 **功能描述**:
 
@@ -51,11 +49,9 @@
 
 ## REQ-GATEWAY-002: 请求接收与解析
 
-**状态**: ✅ 已实现 [commit: 9ec8193]
+**状态**: 待实现
 
 **关联设计**: ARCH-GATEWAY-001
-
-**实现位置**: `src/gateway.rs:46-95`
 
 **功能描述**:
 
@@ -75,11 +71,9 @@
 
 ## REQ-GATEWAY-003: 协议自动检测
 
-**状态**: ✅ 已实现 [commit: 9ec8193]
+**状态**: 待实现
 
 **关联设计**: ARCH-GATEWAY-001
-
-**实现位置**: `src/gateway.rs:58-61`
 
 **功能描述**:
 
@@ -107,11 +101,9 @@
 
 ## REQ-GATEWAY-004: 协议转换与转发
 
-**状态**: ✅ 已实现 [commit: 9ec8193]
+**状态**: 待实现
 
 **关联设计**: ARCH-GATEWAY-001, API-GATEWAY-001
-
-**实现位置**: `src/gateway.rs:114-125,381-438`
 
 **功能描述**:
 
@@ -146,11 +138,9 @@ llm-converter Client 发送到目标端点
 
 ## REQ-GATEWAY-005: 响应转换与返回
 
-**状态**: ✅ 已实现 [commit: 9ec8193]
+**状态**: 待实现
 
 **关联设计**: ARCH-GATEWAY-001
-
-**实现位置**: `src/gateway.rs:233-276`
 
 **功能描述**:
 
@@ -170,11 +160,9 @@ llm-converter Client 发送到目标端点
 
 ## REQ-GATEWAY-006: 流式请求支持
 
-**状态**: ✅ 已实现 [commit: 9ec8193]
+**状态**: 待实现
 
 **关联设计**: ARCH-GATEWAY-001
-
-**实现位置**: `src/gateway.rs:278-379`
 
 **功能描述**:
 
@@ -194,11 +182,9 @@ llm-converter Client 发送到目标端点
 
 ## REQ-GATEWAY-007: 错误处理与日志
 
-**状态**: ✅ 已实现 [commit: 9ec8193]
+**状态**: 待实现
 
 **关联设计**: ARCH-GATEWAY-001
-
-**实现位置**: `src/error.rs`, `src/gateway.rs:180-192`
 
 **功能描述**:
 
@@ -228,11 +214,9 @@ llm-converter Client 发送到目标端点
 
 ## REQ-GATEWAY-008: 健康检查
 
-**状态**: ✅ 已实现 [commit: 9ec8193]
+**状态**: 待实现
 
 **关联设计**: ARCH-GATEWAY-001
-
-**实现位置**: `src/server.rs:9-11,20-22`
 
 **功能描述**:
 

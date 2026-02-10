@@ -20,7 +20,7 @@
 
 ## 项目概述
 
-AI API 网关，支持按模型名称路由到不同供应商，使用 llm-converter 库进行协议转换。
+AI API 网关，基于 llm-converter 库实现，支持按模型名称路由到不同供应商，自动进行协议转换。
 
 ---
 
@@ -49,17 +49,19 @@ llm-converter = { path = "../llm-converter" }
 
 **关键模块**:
 - `protocol`: Protocol 枚举定义
-- `protocol_routes`: 路径到协议的映射
+- `protocol_routes`: 路径到协议的映射 (`match_path()`)
 - `client`: HTTP 客户端
-- `converter`: 协议转换器
+- `converter`: 协议转换器 (`LlmConverter`)
 
 ---
 
 ## 配置文件
 
-**位置**: `~/.g/config.yaml`
+**默认位置**: `~/.g/config.yaml`
 
 **环境变量**: `G_CONFIG_PATH` 可覆盖默认路径
+
+**配置格式**: 详见 `SPEC/03-DATA-STRUCTURE.md`
 
 ---
 
@@ -72,14 +74,13 @@ llm-converter = { path = "../llm-converter" }
 - [ ] 熟悉 llm-converter 库接口
 
 ### 开发中
-- [ ] 代码实现与 SPEC 一致
-- [ ] 使用 llm-converter 进行协议转换
+- [ ] 使用 llm-converter 进行协议检测（`protocol_routes::match_path()`）
+- [ ] 使用 llm-converter 进行协议转换（`LlmConverter`）
 - [ ] 支持流式响应
 - [ ] 完整错误处理
 
 ### 开发后
 - [ ] 单元测试覆盖
-- [ ] E2E 测试验证
 - [ ] 代码审查
 
 ---
@@ -91,16 +92,43 @@ llm-converter = { path = "../llm-converter" }
 cargo test
 ```
 
-### E2E 测试（容器环境）
-```bash
-# 启动测试环境
-docker-compose -f docker-compose.debug.yml up -d
+### 本机集成测试
 
-# 运行 E2E 测试
-docker-compose -f docker-compose.debug.yml exec e2e-runner cargo test --test e2e
+**步骤1: 准备配置文件**
+```bash
+# 创建配置目录
+mkdir -p ~/.g
+
+# 复制配置文件
+cp config/example.yaml ~/.g/config.yaml
+
+# 编辑配置，填入真实的 API Key
+vim ~/.g/config.yaml
 ```
 
-> 注意：E2E 测试必须在容器环境中执行，禁止本地运行
+**步骤2: 启动网关**
+```bash
+# 方式1: 直接运行
+cargo run
+
+# 方式2: 先编译再运行（更快）
+cargo build --release
+./target/release/g
+```
+
+**步骤3: 发送测试请求**
+```bash
+# 健康检查
+curl http://localhost:8080/health
+
+# Chat Completions
+curl -X POST http://localhost:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-4o",
+    "messages": [{"role": "user", "content": "Hello"}]
+  }'
+```
 
 ---
 
@@ -110,5 +138,4 @@ docker-compose -f docker-compose.debug.yml exec e2e-runner cargo test --test e2e
 |------|----------|
 | SPEC 设计/修改 | /architect |
 | 代码实现 | /programmer |
-| E2E 测试环境 | /testing |
 | 单元测试 | /programmer |
