@@ -1,0 +1,53 @@
+# AI API Gateway 配置示例
+#
+# 将此文件复制到 ~/.g/config.yaml 并根据需要修改
+
+# 模型路由配置
+models:
+  # OpenAI 模型
+  - pattern: "gpt-*"
+    vendor: "openai"
+    base_url: "https://api.openai.com"
+    protocol: "openai_chat"
+    api_key_env: "OPENAI_API_KEY"
+
+  # OpenAI Embeddings
+  - pattern: "text-embedding-*"
+    vendor: "openai"
+    base_url: "https://api.openai.com"
+    protocol: "openai_embeddings"
+    api_key_env: "OPENAI_API_KEY"
+
+  # Anthropic Claude 模型
+  - pattern: "claude-*"
+    vendor: "anthropic"
+    base_url: "https://api.anthropic.com"
+    protocol: "anthropic_messages"
+    api_key_env: "ANTHROPIC_API_KEY"
+
+  # Google Gemini 模型
+  - pattern: "gemini-*"
+    vendor: "google"
+    base_url: "https://generativelanguage.googleapis.com/v1beta"
+    protocol: "gemini_chat"
+    api_key_env: "GEMINI_API_KEY"
+
+  # Ollama 本地模型
+  - pattern: "llama*"
+    vendor: "ollama"
+    base_url: "http://localhost:11434"
+    protocol: "ollama_chat"
+    api_key_env: "OLLAMA_API_KEY"
+
+# 网关配置
+gateway:
+  listen_addr: "0.0.0.0:8080"
+  log_level: "info"
+  log_format: "json"
+
+# 默认端点（当模型未匹配时使用）
+default:
+  vendor: "openai"
+  base_url: "https://api.openai.com"
+  protocol: "openai_chat"
+  api_key_env: "OPENAI_API_KEY"
