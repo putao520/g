@@ -187,10 +187,11 @@ async fn proxy_chat(
     request_json: &mut Option<Value>,
     is_stream: bool,
 ) -> Result<Response, GatewayError> {
-    let body = request_json
+    let mut body = request_json
         .take()
         .ok_or_else(|| GatewayError::BadRequest("chat request body is required".to_string()))?;
 
+    apply_model_mapping(&mut body, selected.mapped_model_name.as_deref());
     let body_bytes =
         serde_json::to_vec(&body).map_err(|e| GatewayError::BadRequest(e.to_string()))?;
 
@@ -318,7 +319,10 @@ async fn proxy_non_chat(
     headers: HeaderMap,
     request_json: Option<Value>,
 ) -> Result<Response, GatewayError> {
-    let body = request_json.unwrap_or(Value::Null);
+    let mut body = request_json.unwrap_or(Value::Null);
+    if !body.is_null() {
+        apply_model_mapping(&mut body, selected.mapped_model_name.as_deref());
+    }
     let raw_body = if body.is_null() {
         Vec::new()
     } else {
@@ -471,6 +475,14 @@ fn map_client_error(err: ClientError) -> GatewayError {
         ClientError::Conversion { detail, .. } => GatewayError::Protocol(detail),
         ClientError::Io(e) => GatewayError::Upstream(e.to_string()),
         ClientError::Json { detail, .. } => GatewayError::Protocol(detail),
+    }
+}
+
+fn apply_model_mapping(payload: &mut Value, mapped_model_name: Option<&str>) {
+    if let Some(model_name) = mapped_model_name {
+        if let Some(object) = payload.as_object_mut() {
+            object.insert("model".to_string(), Value::String(model_name.to_string()));
+        }
     }
 }
 

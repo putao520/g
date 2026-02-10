@@ -45,7 +45,7 @@ async fn health_and_ping_work() {
 }
 
 #[tokio::test]
-async fn chat_proxy_routes_and_passes_model_through() {
+async fn chat_proxy_routes_and_rewrites_model() {
     let upstream_state = UpstreamState::default();
     let upstream_addr = spawn_upstream(upstream_state.clone()).await;
 
@@ -57,6 +57,7 @@ async fn chat_proxy_routes_and_passes_model_through() {
             protocol: Protocol::OpenAIChat,
             api_key: Some("sk-test".to_string()),
             api_key_env: None,
+            model_name: Some("mapped-model".to_string()),
         }],
         gateway: GatewaySettings::default(),
         default: None,
@@ -80,13 +81,13 @@ async fn chat_proxy_routes_and_passes_model_through() {
     assert_eq!(body["choices"][0]["message"]["content"], "hi");
 
     let got_model = upstream_state.last_model.lock().await.clone();
-    assert_eq!(got_model.as_deref(), Some("gpt-4o"));
+    assert_eq!(got_model.as_deref(), Some("mapped-model"));
 }
 
 #[tokio::test]
 async fn stream_request_returns_sse_and_done_marker() {
     let upstream_state = UpstreamState::default();
-    let upstream_addr = spawn_upstream(upstream_state).await;
+    let upstream_addr = spawn_upstream(upstream_state.clone()).await;
 
     let config = GatewayConfig {
         models: vec![ModelRoute {
@@ -96,6 +97,7 @@ async fn stream_request_returns_sse_and_done_marker() {
             protocol: Protocol::OpenAIChat,
             api_key: Some("sk-test".to_string()),
             api_key_env: None,
+            model_name: None,
         }],
         gateway: GatewaySettings::default(),
         default: None,
@@ -139,6 +141,7 @@ async fn unknown_model_returns_model_not_found() {
             protocol: Protocol::OpenAIChat,
             api_key: Some("sk-test".to_string()),
             api_key_env: None,
+            model_name: None,
         }],
         gateway: GatewaySettings::default(),
         default: None,
@@ -173,6 +176,7 @@ async fn unsupported_path_returns_protocol_error() {
             protocol: Protocol::OpenAIChat,
             api_key: Some("sk-test".to_string()),
             api_key_env: None,
+            model_name: None,
         }],
         gateway: GatewaySettings::default(),
         default: Some(DefaultRoute {
@@ -181,6 +185,7 @@ async fn unsupported_path_returns_protocol_error() {
             protocol: Protocol::OpenAIChat,
             api_key: Some("sk-test".to_string()),
             api_key_env: None,
+            model_name: None,
         }),
     };
 
@@ -208,6 +213,7 @@ fn basic_config(base_url: &str) -> GatewayConfig {
             protocol: Protocol::OpenAIChat,
             api_key: Some("sk-test".to_string()),
             api_key_env: None,
+            model_name: None,
         }],
         gateway: GatewaySettings::default(),
         default: None,

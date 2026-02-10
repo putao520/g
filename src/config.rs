@@ -25,6 +25,7 @@ pub struct ModelRoute {
     pub protocol: Protocol,
     pub api_key: Option<String>,
     pub api_key_env: Option<String>,
+    pub model_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -34,6 +35,7 @@ pub struct DefaultRoute {
     pub protocol: Protocol,
     pub api_key: Option<String>,
     pub api_key_env: Option<String>,
+    pub model_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -58,6 +60,7 @@ pub struct SelectedRoute {
     pub base_url: String,
     pub protocol: Protocol,
     pub api_key: Option<String>,
+    pub mapped_model_name: Option<String>,
 }
 
 fn default_listen_addr() -> String {
@@ -124,6 +127,7 @@ impl GatewayConfig {
                             route.api_key.as_ref(),
                             route.api_key_env.as_ref(),
                         )?,
+                        mapped_model_name: route.model_name.clone(),
                     });
                 }
             }
@@ -136,6 +140,7 @@ impl GatewayConfig {
                         default.api_key.as_ref(),
                         default.api_key_env.as_ref(),
                     )?,
+                    mapped_model_name: default.model_name.clone(),
                 });
             }
             return Err(GatewayError::ModelNotFound(model_name.to_string()));
@@ -147,6 +152,7 @@ impl GatewayConfig {
                 base_url: default.base_url.clone(),
                 protocol: default.protocol,
                 api_key: resolve_api_key(default.api_key.as_ref(), default.api_key_env.as_ref())?,
+                mapped_model_name: default.model_name.clone(),
             });
         }
 
