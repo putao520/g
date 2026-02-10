@@ -191,6 +191,12 @@ async fn proxy_chat(
         .take()
         .ok_or_else(|| GatewayError::BadRequest("chat request body is required".to_string()))?;
 
+    // 保存原始模型名，用于响应时恢复
+    let original_model = body
+        .get("model")
+        .and_then(|v| v.as_str())
+        .map(std::string::ToString::to_string);
+
     apply_model_mapping(&mut body, selected.mapped_model_name.as_deref());
     let body_bytes =
         serde_json::to_vec(&body).map_err(|e| GatewayError::BadRequest(e.to_string()))?;
@@ -211,17 +217,27 @@ async fn proxy_chat(
     let client = build_chat_client(state, selected)?;
 
     if is_stream {
-        return proxy_chat_stream(state, source_protocol, selected, &client, &chat_request).await;
+        return proxy_chat_stream(
+            state,
+            source_protocol,
+            selected,
+            &client,
+            &chat_request,
+            original_model,
+        )
+        .await;
     }
 
     let upstream = client.chat(&chat_request).await.map_err(map_client_error)?;
 
-    let response_body = if *source_protocol == selected.protocol {
+    let mut response_body = if *source_protocol == selected.protocol {
         llm_converter::semantic::chat::build_chat_response(*source_protocol, &upstream)
             .map_err(|e| GatewayError::Protocol(e.to_string()))?
     } else {
         build_chat_response_with_converter(state, selected.protocol, *source_protocol, &upstream)?
     };
+    // 恢复原始模型名
+    restore_model_in_response(&mut response_body, original_model.as_deref());
 
     Ok((
         StatusCode::OK,
@@ -237,6 +253,7 @@ async fn proxy_chat_stream(
     selected: &SelectedRoute,
     client: &Client,
     chat_request: &ChatRequest,
+    original_model: Option<String>,
 ) -> Result<Response, GatewayError> {
     let mut upstream_stream = client
         .chat_stream(chat_request)
@@ -263,7 +280,7 @@ async fn proxy_chat_stream(
                 }
             };
 
-            let payload = match convert_stream_chunk(&converter, from_protocol, to_protocol, chunk)
+            let mut payload = match convert_stream_chunk(&converter, from_protocol, to_protocol, chunk)
             {
                 Ok(data) => data,
                 Err(err) => {
@@ -276,6 +293,11 @@ async fn proxy_chat_stream(
                     break;
                 }
             };
+
+            // 恢复流式响应中的模型名
+            if let Some(ref model) = original_model {
+                restore_model_in_json_str(&mut payload, model);
+            }
 
             if tx
                 .send(Ok(bytes::Bytes::from(format!("data: {}\n\n", payload))))
@@ -569,4 +591,26 @@ fn attach_request_id(mut response: Response, request_id: &str) -> Response {
             .insert(HeaderName::from_static("x-request-id"), val);
     }
     response
+}
+
+/// 在响应字节数组中恢复模型名为原始模型名
+fn restore_model_in_response(body: &mut Vec<u8>, original_model: Option<&str>) {
+    if let Some(model) = original_model {
+        if let Ok(mut json) = serde_json::from_slice::<Value>(body) {
+            if let Some(obj) = json.as_object_mut() {
+                obj.insert("model".to_string(), Value::String(model.to_string()));
+                *body = serde_json::to_vec(&json).unwrap_or_default();
+            }
+        }
+    }
+}
+
+/// 在 JSON 字符串中恢复模型名为原始模型名（用于流式响应）
+fn restore_model_in_json_str(json_str: &mut String, original_model: &str) {
+    if let Ok(mut value) = serde_json::from_str::<Value>(json_str) {
+        if let Some(obj) = value.as_object_mut() {
+            obj.insert("model".to_string(), Value::String(original_model.to_string()));
+            *json_str = serde_json::to_string(&value).unwrap_or_else(|_| json_str.clone());
+        }
+    }
 }
